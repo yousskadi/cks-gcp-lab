@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    run: api-test
+  name: api-test-pod
+spec:
+  serviceAccountName: node-viewer-service
+  containers:
+  - command:
+    - sleep
+    - infinity
+    image: nginx
+    name: api-test
+    resources: {}
+  dnsPolicy: ClusterFirst
+  restartPolicy: Never
+status: {}
