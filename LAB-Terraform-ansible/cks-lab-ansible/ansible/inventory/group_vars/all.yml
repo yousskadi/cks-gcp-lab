@@ -1,0 +1,25 @@
+---
+# Global variables for all hosts in the CKS cluster
+
+# Kubernetes version (aligned with apt repository)
+kubernetes_version: "1.31"
+
+# Pod network CIDR (must not overlap with your node network)
+pod_network_cidr: "10.244.0.0/16"
+
+# Service CIDR (must not overlap with pod or node networks)
+service_cidr: "10.96.0.0/12"
+
+# Container runtime
+container_runtime: containerd
+
+# Calico version
+calico_version: "v3.26.1"
+
+# Enable/disable features
+enable_kubectl_completion: true
+enable_metrics_server: false
+enable_dashboard: false
+
+# Timezone
+timezone: "UTC"

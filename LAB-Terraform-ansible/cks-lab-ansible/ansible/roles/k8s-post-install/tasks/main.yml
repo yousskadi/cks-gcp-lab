@@ -1,0 +1,94 @@
+---
+# Post-installation tasks for CKS cluster
+# Configures kubectl completion, aliases, and verification
+
+- name: Enable kubectl autocompletion for bash
+  lineinfile:
+    path: /root/.bashrc
+    line: 'source <(kubectl completion bash)'
+    state: present
+
+- name: Add kubectl alias 'k'
+  lineinfile:
+    path: /root/.bashrc
+    line: "alias k='kubectl'"
+    state: present
+
+- name: Enable completion for 'k' alias
+  lineinfile:
+    path: /root/.bashrc
+    line: 'complete -F __start_kubectl k'
+    state: present
+
+- name: Add useful aliases for CKS
+  blockinfile:
+    path: /root/.bashrc
+    marker: "# {mark} ANSIBLE MANAGED - CKS ALIASES"
+    block: |
+      alias kgp='kubectl get pods'
+      alias kgs='kubectl get svc'
+      alias kgn='kubectl get nodes'
+      alias kdp='kubectl describe pod'
+      alias kds='kubectl describe svc'
+      alias kdn='kubectl describe node'
+      export do='--dry-run=client -o yaml'
+      export now='--grace-period=0 --force'
+
+- name: Label master node
+  command: kubectl label node {{ inventory_hostname }} node-role.kubernetes.io/control-plane=
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  ignore_errors: yes
+  changed_when: false
+
+- name: Get cluster info
+  command: kubectl cluster-info
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: cluster_info
+  changed_when: false
+
+- name: Display cluster information
+  debug:
+    msg: "{{ cluster_info.stdout_lines }}"
+
+- name: Create verification script
+  copy:
+    content: |
+      #!/bin/bash
+      echo "==================================="
+      echo "  CKS Cluster Status"
+      echo "==================================="
+      echo ""
+      echo "Nodes:"
+      kubectl get nodes -o wide
+      echo ""
+      echo "System Pods:"
+      kubectl get pods -n kube-system
+      echo ""
+      echo "Cluster Info:"
+      kubectl cluster-info
+      echo ""
+      echo "Component Status:"
+      kubectl get --raw='/readyz?verbose'
+    dest: /usr/local/bin/cks-status
+    mode: '0755'
+
+- name: Create reset script for lab
+  copy:
+    content: |
+      #!/bin/bash
+      echo "WARNING: This will reset the entire Kubernetes cluster!"
+      read -p "Are you sure? (yes/no): " confirm
+      if [ "$confirm" = "yes" ]; then
+        kubectl drain {{ inventory_hostname }} --delete-emptydir-data --force --ignore-daemonsets
+        kubeadm reset -f
+        iptables -F && iptables -t nat -F && iptables -t mangle -F && iptables -X
+        rm -rf /etc/cni/net.d
+        rm -rf /root/.kube
+        echo "Cluster reset complete. Run kubeadm init to reinitialize."
+      else
+        echo "Reset cancelled."
+      fi
+    dest: /usr/local/bin/cks-reset
+    mode: '0755'
